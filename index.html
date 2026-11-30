@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드 실적 관리</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4e79">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one phone-width column. month bar, four card meters, entry form, month ledger. */
+:root{
+  --paper:#f3f4f1;
+  --surface:#ffffff;
+  --ink:#1b2430;
+  --muted:#667085;
+  --line:#dcdfd8;
+  --accent:#1f4e79;
+  --accent-ink:#ffffff;
+  --good:#1d7a4f;
+  --good-bg:#e2f3ea;
+  --warn:#9a5b00;
+  --warn-bg:#fbeed3;
+  --track:#e6e8e2;
+  --c-tantan:#c98a00;
+  --c-goodday:#12806f;
+  --c-samsung:#3b4fb8;
+  --c-woori:#0b78c2;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --font-display:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#12161c;
+    --surface:#1b212a;
+    --ink:#e8ebf0;
+    --muted:#98a2b3;
+    --line:#2d3540;
+    --accent:#7fb2e5;
+    --accent-ink:#0e1620;
+    --good:#6fd3a1;
+    --good-bg:#17382a;
+    --warn:#f0c067;
+    --warn-bg:#3d2f12;
+    --track:#2a323d;
+    --c-tantan:#e3ad2f;
+    --c-goodday:#3cc0aa;
+    --c-samsung:#8b9bf0;
+    --c-woori:#55b3ee;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#12161c;
+  --surface:#1b212a;
+  --ink:#e8ebf0;
+  --muted:#98a2b3;
+  --line:#2d3540;
+  --accent:#7fb2e5;
+  --accent-ink:#0e1620;
+  --good:#6fd3a1;
+  --good-bg:#17382a;
+  --warn:#f0c067;
+  --warn-bg:#3d2f12;
+  --track:#2a323d;
+  --c-tantan:#e3ad2f;
+  --c-goodday:#3cc0aa;
+  --c-samsung:#8b9bf0;
+  --c-woori:#55b3ee;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:var(--font-body);font-size:15px;line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--font-display);font-size:20px;font-weight:700;margin:0;text-wrap:balance}
+h2{font-size:14px;font-weight:600;margin:0;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.month_nav{display:flex;align-items:center;gap:6px}
+.month_nav button{
+  width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:16px
+}
+.month_label{min-width:104px;text-align:center;font-weight:600}
+
+.summary{
+  background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:14px 16px;
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap
+}
+.summary strong{font-size:18px;font-weight:700}
+.summary span{font-size:13px;opacity:.9}
+
+.meters{display:flex;flex-direction:column;gap:10px}
+.meter{
+  background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--card-color);
+  border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px
+}
+.meter_head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.meter_name{font-weight:600}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.done{background:var(--good-bg);color:var(--good)}
+.pill.left{background:var(--warn-bg);color:var(--warn)}
+.meter_nums{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.meter_nums .now{font-size:22px;font-weight:700}
+.meter_nums .of{color:var(--muted);font-size:13px}
+.bar{height:10px;background:var(--track);border-radius:999px;overflow:hidden}
+.bar > i{display:block;height:100%;background:var(--card-color);border-radius:999px;transition:width .3s}
+@media (prefers-reduced-motion: reduce){.bar > i{transition:none}}
+.target_row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.chip{
+  border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px;font-size:13px
+}
+.chip[aria-pressed="true"]{background:var(--card-color);border-color:var(--card-color);color:#fff;font-weight:600}
+.target_input{width:64px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);text-align:right}
+.meter_note{font-size:12.5px;color:var(--muted)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card_pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.card_pick button{
+  border:1px solid var(--line);background:transparent;border-radius:8px;padding:8px 4px;font-size:13px;
+  border-bottom:3px solid var(--card-color)
+}
+.card_pick button[aria-pressed="true"]{background:var(--card-color);color:#fff;font-weight:600;border-color:var(--card-color)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.wide{grid-column:1 / -1}
+.field label{font-size:12.5px;color:var(--muted)}
+.field input{
+  width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper)
+}
+#amount{font-size:18px;font-weight:600;text-align:right}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:13.5px}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.check small{display:block;color:var(--muted)}
+.primary{
+  background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px;font-weight:600;font-size:15px
+}
+.primary:disabled{opacity:.5;cursor:default}
+.form_msg{font-size:13px;color:var(--warn);min-height:1.2em}
+
+.ledger_head{display:flex;justify-content:space-between;align-items:baseline}
+.ledger{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ledger li{
+  display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;
+  padding:10px 0;border-top:1px solid var(--line)
+}
+.ledger li:first-child{border-top:0}
+.l_date{color:var(--muted);font-size:13px}
+.l_main{min-width:0}
+.l_memo{overflow-wrap:anywhere}
+.l_tags{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}
+.tag{padding:1px 7px;border-radius:4px;border:1px solid var(--card-color);color:var(--card-color)}
+.tag.ex{border-color:var(--line);color:var(--muted)}
+.l_right{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.l_amt{font-weight:600}
+.l_amt.ex{color:var(--muted);text-decoration:line-through}
+.del{border:0;background:transparent;color:var(--muted);font-size:12px;padding:2px 0;text-decoration:underline}
+.del.armed{color:var(--warn);font-weight:600}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.status{font-size:12.5px;color:var(--muted);text-align:center}
+.backup_row{display:flex;gap:8px;flex-wrap:wrap}
+.ghost{flex:1 1 140px;border:1px solid var(--line);background:transparent;border-radius:8px;padding:10px;font-size:14px}
+.ghost.armed{border-color:var(--warn);color:var(--warn);font-weight:600}
+.backup_msg{font-size:13px;color:var(--muted);min-height:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>카드 실적 관리</h1>
+    <div class="month_nav">
+      <button type="button" id="prev_month" aria-label="이전 달">‹</button>
+      <div class="month_label" id="month_label"></div>
+      <button type="button" id="next_month" aria-label="다음 달">›</button>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="meters" id="meters"></div>
+
+  <form class="panel" id="entry_form" novalidate>
+    <h2>결제 기록하기</h2>
+    <div class="card_pick" id="card_pick" role="group" aria-label="결제한 카드"></div>
+    <div class="fields">
+      <div class="field">
+        <label for="amount">금액 (원)</label>
+        <input id="amount" inputmode="numeric" autocomplete="off" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="pay_date">결제일</label>
+        <input id="pay_date" type="date">
+      </div>
+      <div class="field wide">
+        <label for="memo">내용</label>
+        <input id="memo" autocomplete="off" placeholder="예: 온라인쇼핑, 병원, 차량 렌털비">
+      </div>
+    </div>
+    <label class="check" for="excluded">
+      <input type="checkbox" id="excluded">
+      <span>실적에서 제외되는 결제
+        <small>할인받은 결제(주유·통신·관리비 등), 세금, 상품권은 체크하세요.</small>
+      </span>
+    </label>
+    <div class="form_msg" id="form_msg" role="status"></div>
+    <button class="primary" type="submit" id="add_btn">기록 추가</button>
+  </form>
+
+  <div class="panel">
+    <div class="ledger_head">
+      <h2 id="ledger_title">이번 달 기록</h2>
+      <span class="status" id="ledger_total"></span>
+    </div>
+    <ul class="ledger" id="ledger"></ul>
+  </div>
+
+  <div class="panel">
+    <h2>백업</h2>
+    <div class="backup_row">
+      <button type="button" class="ghost" id="export_btn">백업 파일 저장</button>
+      <button type="button" class="ghost" id="import_btn">백업 파일 불러오기</button>
+      <input type="file" id="import_file" accept="application/json,.json" hidden>
+    </div>
+    <div class="backup_msg" id="backup_msg" role="status">기록은 이 폰에만 저장됩니다. 폰을 바꾸기 전에 백업 파일을 저장해 두세요.</div>
+  </div>
+
+  <div class="status" id="store_status"></div>
+</div>
+
+<script>
+const card_defs = [
+  { id: "tantan", name: "국민 탄탄", short: "탄탄", color: "var(--c-tantan)", default_target: 40,
+    tiers: [
+      { at: 40, note: "통신 1만 · 관리비 7천 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
+      { at: 80, note: "통신 2만 · 관리비 1만 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
+      { at: 150, note: "통신 3만 · 관리비 2만 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" } ] },
+  { id: "goodday", name: "국민 굿데이", short: "굿데이", color: "var(--c-goodday)", default_target: 60,
+    tiers: [
+      { at: 30, note: "주유 리터당 60원 (월 20만원 이용분까지) · 통신 10% (월 3만원 이용분, 최대 3천원) · 교통 10% (월 5만원 이용분, 최대 5천원)" },
+      { at: 60, note: "주유 리터당 60원 (월 40만원 이용분까지) · 통신 10% (월 3만원 이용분, 최대 3천원) · 교통 10% (월 5만원 이용분, 최대 5천원) · 음식/커피/편의점/약국 10% (월 5만원 이용분, 최대 5천원)" },
+      { at: 120, note: "주유 리터당 60원 (월 40만원 이용분까지) · 통신 10% (월 3만원 이용분, 최대 3천원) · 교통 10% (월 5만원 이용분, 최대 5천원) · 음식/커피/편의점/약국 10% (월 5만원 이용분, 최대 5천원) · 학원/피트니스센터 10% (월 30만원 이용분, 최대 3만원)" } ] },
+  { id: "samsung", name: "T프리미엄 삼성", short: "삼성", color: "var(--c-samsung)", default_target: 80,
+    tiers: [
+      { at: 80, note: "라이트할부 월 3.5만 차감 (신규 프로모션 포함)" },
+      { at: 160, note: "라이트할부 월 5만 차감 (신규 프로모션 포함)" },
+      { at: 250, note: "라이트할부 월 7만 차감 (신규 프로모션 포함)" } ] },
+  { id: "woori", name: "LG플래티넘 우리", short: "우리", color: "var(--c-woori)", default_target: 100,
+    tiers: [
+      { at: 100, note: "구독료 월 3.5만 할인 (프로모션 포함)" },
+      { at: 150, note: "구독료 월 3.9만 할인 (프로모션 포함)" },
+      { at: 200, note: "구독료 월 4.2만 할인 (프로모션 포함)" } ] }
+];
+
+const local_key = "card_tracker_v1";
+const state = {
+  month: month_of(new Date()),
+  targets: {},
+  entries: [],
+  picked_card: "tantan",
+  loaded: false,
+  note: ""
+};
+card_defs.forEach(function (c) { state.targets[c.id] = c.default_target; });
+
+let all_local_entries = [];
+let armed_delete = null;
+
+function month_of(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+function today_str() {
+  const d = new Date();
+  return month_of(d) + "-" + String(d.getDate()).padStart(2, "0");
+}
+function shift_month(m, delta) {
+  const parts = m.split("-").map(Number);
+  return month_of(new Date(parts[0], parts[1] - 1 + delta, 1));
+}
+function won(n) { return Math.round(n).toLocaleString("ko-KR") + "원"; }
+function man(n) { return n.toLocaleString("ko-KR") + "만"; }
+function el(tag, attrs, kids) {
+  const node = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function (k) {
+    if (k === "text") node.textContent = attrs[k];
+    else if (k === "style") node.setAttribute("style", attrs[k]);
+    else if (k.indexOf("on") === 0) node.addEventListener(k.slice(2), attrs[k]);
+    else node.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (kid) { if (kid) node.appendChild(kid); });
+  return node;
+}
+function card_by_id(id) {
+  return card_defs.find(function (c) { return c.id === id; }) || card_defs[0];
+}
+
+/* ---------- pure calculation ---------- */
+function card_totals(entries, card_id) {
+  let counted = 0, excluded = 0;
+  entries.forEach(function (e) {
+    if (e.card !== card_id) return;
+    if (e.excluded) excluded += e.amount; else counted += e.amount;
+  });
+  return { counted: counted, excluded: excluded };
+}
+function reached_tier(card, counted) {
+  let hit = null;
+  card.tiers.forEach(function (t) { if (counted >= t.at * 10000) hit = t; });
+  return hit;
+}
+
+/* ---------- render ---------- */
+function render() {
+  const parts = state.month.split("-");
+  document.getElementById("month_label").textContent = parts[0] + "년 " + Number(parts[1]) + "월";
+  const is_this_month = state.month === month_of(new Date());
+  document.getElementById("ledger_title").textContent = is_this_month ? "이번 달 기록" : Number(parts[1]) + "월 기록";
+
+  let done_count = 0, left_sum = 0;
+  const meters = document.getElementById("meters");
+  meters.replaceChildren();
+  card_defs.forEach(function (card) {
+    const totals = card_totals(state.entries, card.id);
+    const target = (state.targets[card.id] || card.default_target) * 10000;
+    const left = Math.max(0, target - totals.counted);
+    if (left === 0) done_count++; else left_sum += left;
+    const pct = target > 0 ? Math.min(100, totals.counted / target * 100) : 0;
+    const tier = reached_tier(card, totals.counted);
+    const target_tier = card.tiers.find(function (t) { return t.at === state.targets[card.id]; });
+
+    const chips = card.tiers.map(function (t) {
+      return el("button", { type: "button", class: "chip", text: man(t.at),
+        "aria-pressed": String(state.targets[card.id] === t.at),
+        onclick: function () { save_target(card.id, t.at); } });
+    });
+    const target_input = el("input", { class: "target_input", id: "target_" + card.id, inputmode: "numeric",
+      value: String(state.targets[card.id]), "aria-label": card.name + " 목표 실적(만원)",
+      onchange: function (ev) {
+        const v = parseInt(String(ev.target.value).replace(/[^0-9]/g, ""), 10);
+        if (v > 0) save_target(card.id, v); else ev.target.value = String(state.targets[card.id]);
+      } });
+
+    let note_text;
+    if (tier) note_text = "현재 " + man(tier.at) + " 구간 달성: " + tier.note;
+    else if (target_tier) note_text = "목표 달성 시: " + target_tier.note;
+    else note_text = "가장 낮은 구간은 " + man(card.tiers[0].at) + "원입니다.";
+    if (totals.excluded > 0) note_text += " · 실적 제외 결제 " + won(totals.excluded);
+
+    meters.appendChild(el("section", { class: "meter", style: "--card-color:" + card.color }, [
+      el("div", { class: "meter_head" }, [
+        el("span", { class: "meter_name", text: card.name }),
+        el("span", { class: "pill " + (left === 0 ? "done" : "left"), text: left === 0 ? "달성" : won(left) + " 남음" })
+      ]),
+      el("div", { class: "meter_nums" }, [
+        el("span", { class: "now", text: won(totals.counted) }),
+        el("span", { class: "of", text: "/ 목표 " + won(target) })
+      ]),
+      el("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100",
+        "aria-valuenow": String(Math.round(pct)), "aria-label": card.name + " 실적 진행률" },
+        [el("i", { style: "width:" + pct.toFixed(1) + "%" })]),
+      el("div", { class: "target_row" }, [el("span", { text: "목표" })].concat(chips, [target_input, el("span", { text: "만원" })])),
+      el("div", { class: "meter_note", text: note_text })
+    ]));
+  });
+
+  const summary = document.getElementById("summary");
+  let days_text = "";
+  if (is_this_month) {
+    const now = new Date();
+    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    days_text = " · 말일까지 " + (last - now.getDate()) + "일";
+  }
+  summary.replaceChildren(
+    el("strong", { text: "4장 중 " + done_count + "장 달성" }),
+    el("span", { text: (left_sum > 0 ? "더 채울 실적 " + won(left_sum) : "모든 카드 목표 달성") + days_text })
+  );
+
+  const pick = document.getElementById("card_pick");
+  pick.replaceChildren();
+  card_defs.forEach(function (card) {
+    pick.appendChild(el("button", { type: "button", text: card.short, style: "--card-color:" + card.color,
+      "aria-pressed": String(state.picked_card === card.id),
+      onclick: function () { state.picked_card = card.id; render(); } }));
+  });
+
+  const ledger = document.getElementById("ledger");
+  ledger.replaceChildren();
+  const sorted = state.entries.slice().sort(function (a, b) {
+    return a.date === b.date ? (b.created || 0) - (a.created || 0) : (a.date < b.date ? 1 : -1);
+  });
+  let month_sum = 0;
+  sorted.forEach(function (e) {
+    month_sum += e.amount;
+    const card = card_by_id(e.card);
+    const is_armed = armed_delete === e.id;
+    ledger.appendChild(el("li", null, [
+      el("span", { class: "l_date", text: Number(e.date.slice(5, 7)) + "/" + Number(e.date.slice(8, 10)) }),
+      el("div", { class: "l_main" }, [
+        el("div", { class: "l_memo", text: e.memo || "(내용 없음)" }),
+        el("div", { class: "l_tags" }, [
+          el("span", { class: "tag", style: "--card-color:" + card.color, text: card.short }),
+          e.excluded ? el("span", { class: "tag ex", text: "실적 제외" }) : null
+        ])
+      ]),
+      el("div", { class: "l_right" }, [
+        el("span", { class: "l_amt" + (e.excluded ? " ex" : ""), text: won(e.amount) }),
+        el("button", { type: "button", class: "del" + (is_armed ? " armed" : ""), text: is_armed ? "한 번 더 누르면 삭제" : "삭제",
+          onclick: function () { on_delete(e.id); } })
+      ])
+    ]));
+  });
+  if (!sorted.length) {
+    ledger.appendChild(el("li", { class: "empty", style: "display:block", text: state.loaded
+      ? "아직 기록이 없습니다. 위에서 카드를 고르고 금액을 입력해 추가하세요."
+      : "기록을 불러오는 중입니다." }));
+  }
+  document.getElementById("ledger_total").textContent = sorted.length ? sorted.length + "건 · " + won(month_sum) : "";
+  document.getElementById("store_status").textContent = state.note;
+}
+
+/* ---------- storage ---------- */
+function read_local() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(local_key) || "null");
+    if (raw) {
+      if (raw.targets) Object.assign(state.targets, raw.targets);
+      all_local_entries = Array.isArray(raw.entries) ? raw.entries : [];
+    }
+  } catch (e) { /* storage missing: keep defaults */ }
+}
+function write_local() {
+  try { localStorage.setItem(local_key, JSON.stringify({ targets: state.targets, entries: all_local_entries })); }
+  catch (e) { state.note = "이 브라우저에 저장할 수 없어, 화면을 닫으면 기록이 사라집니다."; }
+}
+function show_local_month() {
+  state.entries = all_local_entries.filter(function (e) { return e.month === state.month; });
+  state.loaded = true;
+}
+function clean_entry(id, d) {
+  return { id: id, month: String(d.month || ""), date: String(d.date || ""), card: String(d.card || ""),
+    amount: Number(d.amount) || 0, memo: String(d.memo || ""), excluded: !!d.excluded, created: Number(d.created) || 0 };
+}
+function init_store() {
+  read_local(); show_local_month();
+  state.note = "기록은 이 폰에 자동 저장됩니다.";
+  if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+  render();
+}
+function save_target(card_id, value) {
+  state.targets[card_id] = value;
+  write_local();
+  render();
+}
+function add_entry(entry) {
+  entry.id = "l" + Date.now() + Math.random().toString(36).slice(2, 6);
+  all_local_entries.push(entry); write_local(); show_local_month(); render();
+  return true;
+}
+function on_delete(id) {
+  if (armed_delete !== id) { armed_delete = id; render(); return; }
+  armed_delete = null;
+  all_local_entries = all_local_entries.filter(function (e) { return e.id !== id; });
+  write_local(); show_local_month(); render();
+}
+
+/* ---------- events ---------- */
+function set_month(m) {
+  state.month = m; armed_delete = null;
+  const date_input = document.getElementById("pay_date");
+  date_input.value = m === month_of(new Date()) ? today_str() : m + "-01";
+  show_local_month();
+  render();
+}
+document.getElementById("prev_month").addEventListener("click", function () { set_month(shift_month(state.month, -1)); });
+document.getElementById("next_month").addEventListener("click", function () { set_month(shift_month(state.month, 1)); });
+
+const amount_input = document.getElementById("amount");
+amount_input.addEventListener("input", function () {
+  const digits = amount_input.value.replace(/[^0-9]/g, "").slice(0, 10);
+  amount_input.value = digits ? Number(digits).toLocaleString("ko-KR") : "";
+});
+
+document.getElementById("entry_form").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("form_msg");
+  const amount = Number(amount_input.value.replace(/[^0-9]/g, ""));
+  const date = document.getElementById("pay_date").value;
+  if (!amount) { msg.textContent = "금액을 입력해 주세요."; amount_input.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg.textContent = "결제일을 선택해 주세요."; return; }
+  msg.textContent = "";
+  const btn = document.getElementById("add_btn");
+  btn.disabled = true;
+  const entry = { month: date.slice(0, 7), date: date, card: state.picked_card, amount: amount,
+    memo: document.getElementById("memo").value.trim().slice(0, 60),
+    excluded: document.getElementById("excluded").checked, created: Date.now() };
+  const ok = add_entry(entry);
+  btn.disabled = false;
+  if (!ok) { msg.textContent = "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."; return; }
+  amount_input.value = ""; document.getElementById("memo").value = "";
+  document.getElementById("excluded").checked = false;
+  if (entry.month !== state.month) set_month(entry.month);
+});
+
+/* ---------- backup ---------- */
+let import_armed = false;
+function backup_msg(text) { document.getElementById("backup_msg").textContent = text; }
+document.getElementById("export_btn").addEventListener("click", function () {
+  const payload = JSON.stringify({ app: "card_tracker", version: 1, saved_at: new Date().toISOString(),
+    targets: state.targets, entries: all_local_entries }, null, 1);
+  const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+  const link = el("a", { href: url, download: "card_tracker_backup_" + today_str() + ".json" });
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  backup_msg("백업 파일을 저장했습니다. (기록 " + all_local_entries.length + "건)");
+});
+document.getElementById("import_btn").addEventListener("click", function () {
+  const btn = document.getElementById("import_btn");
+  if (!import_armed && all_local_entries.length) {
+    import_armed = true; btn.classList.add("armed");
+    btn.textContent = "지금 기록을 덮어씁니다. 한 번 더 누르세요";
+    return;
+  }
+  import_armed = false; btn.classList.remove("armed"); btn.textContent = "백업 파일 불러오기";
+  document.getElementById("import_file").click();
+});
+document.getElementById("import_file").addEventListener("change", function (ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      const raw = JSON.parse(String(reader.result));
+      if (!raw || raw.app !== "card_tracker" || !Array.isArray(raw.entries)) throw new Error("format");
+      all_local_entries = raw.entries.map(function (e, i) { return clean_entry(String(e.id || "i" + i), e); })
+        .filter(function (e) { return e.amount > 0 && /^\d{4}-\d{2}$/.test(e.month); });
+      if (raw.targets && typeof raw.targets === "object") {
+        card_defs.forEach(function (c) { const v = Number(raw.targets[c.id]); if (v > 0) state.targets[c.id] = v; });
+      }
+      write_local(); show_local_month(); render();
+      backup_msg("백업을 불러왔습니다. (기록 " + all_local_entries.length + "건)");
+    } catch (e) {
+      backup_msg("이 앱에서 저장한 백업 파일이 아닙니다. 파일을 다시 확인해 주세요.");
+    }
+  };
+  reader.onerror = function () { backup_msg("파일을 읽지 못했습니다. 다시 시도해 주세요."); };
+  reader.readAsText(file);
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+
+document.getElementById("pay_date").value = today_str();
+render();
+init_store();
+</script>
+</body>
+</html>
