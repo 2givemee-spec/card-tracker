@@ -262,9 +262,9 @@ const card_defs = [
       { at: 120, note: "주유 리터당 60원 (월 40만원 이용분까지) · 통신 10% (월 3만원 이용분, 최대 3천원) · 교통 10% (월 5만원 이용분, 최대 5천원) · 음식/커피/편의점/약국 10% (월 5만원 이용분, 최대 5천원) · 학원/피트니스센터 10% (월 30만원 이용분, 최대 3만원)" } ] },
   { id: "samsung", name: "T프리미엄 삼성", short: "삼성", color: "var(--c-samsung)", default_target: 80,
     tiers: [
-      { at: 80, note: "라이트할부 월 3.5만 차감 (신규 프로모션 포함)" },
+      { at: 80, note: "월 3.5만원 할인" },
       { at: 160, note: "월 5만원 할인" },
-      { at: 250, note: "라이트할부 월 7만 차감 (신규 프로모션 포함)" } ] },
+      { at: 250, note: "월 7만원 할인" } ] },
   { id: "woori", name: "LG플래티넘 우리", short: "우리", color: "var(--c-woori)", default_target: 100,
     tiers: [
       { at: 100, note: "구독료 월 3.5만 할인 (프로모션 포함)" },
@@ -579,7 +579,7 @@ document.getElementById("import_file").addEventListener("change", function (ev) 
 });
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {}); });
 }
 
 document.getElementById("pay_date").value = today_str();

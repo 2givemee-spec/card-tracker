@@ -1,5 +1,5 @@
 /* offline cache for the app shell. bump cache_name when files change. */
-const cache_name = "card-tracker-v3";
+const cache_name = "card-tracker-v4";
 const shell_files = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (ev) {
@@ -14,7 +14,7 @@ self.addEventListener("activate", function (ev) {
 self.addEventListener("fetch", function (ev) {
   if (ev.request.method !== "GET") return;
   ev.respondWith(
-    fetch(ev.request).then(function (res) {
+    fetch(ev.request, { cache: "no-store" }).then(function (res) {
       if (res && res.ok && new URL(ev.request.url).origin === self.location.origin) {
         const copy = res.clone();
         caches.open(cache_name).then(function (c) { c.put(ev.request, copy); });
