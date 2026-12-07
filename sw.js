@@ -1,5 +1,5 @@
 /* offline cache for the app shell. bump cache_name when files change. */
-const cache_name = "card-tracker-v1";
+const cache_name = "card-tracker-v3";
 const shell_files = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (ev) {

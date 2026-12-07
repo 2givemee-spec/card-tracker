@@ -96,10 +96,17 @@ button{cursor:pointer}
 
 .summary{
   background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:14px 16px;
-  display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap
+  display:flex;flex-direction:column;gap:8px
 }
 .summary strong{font-size:18px;font-weight:700}
-.summary span{font-size:13px;opacity:.9}
+.summary textarea{
+  width:100%;min-height:44px;resize:none;overflow:hidden;display:block;
+  border:1px solid color-mix(in srgb, var(--accent-ink) 25%, transparent);border-radius:8px;
+  background:color-mix(in srgb, var(--accent-ink) 12%, transparent);
+  color:inherit;padding:8px 10px;font-size:14px;line-height:1.5
+}
+.summary textarea::placeholder{color:inherit;opacity:.6}
+.summary textarea:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
 .meters{display:flex;flex-direction:column;gap:10px}
 .meter{
@@ -186,7 +193,10 @@ button{cursor:pointer}
     </div>
   </div>
 
-  <div class="summary" id="summary"></div>
+  <div class="summary" id="summary">
+    <strong id="summary_title"></strong>
+    <textarea id="top_memo" rows="2" maxlength="500" aria-label="메모" placeholder="메모를 입력하세요 (예: 이번 달 주유는 굿데이로)"></textarea>
+  </div>
 
   <div class="meters" id="meters"></div>
 
@@ -242,9 +252,9 @@ button{cursor:pointer}
 const card_defs = [
   { id: "tantan", name: "국민 탄탄", short: "탄탄", color: "var(--c-tantan)", default_target: 40,
     tiers: [
-      { at: 40, note: "통신 1만 · 관리비 7천 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
-      { at: 80, note: "통신 2만 · 관리비 1만 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
-      { at: 150, note: "통신 3만 · 관리비 2만 · 주유(리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" } ] },
+      { at: 40, note: "통신 1만 · 관리비 7천 · 주유(SK,GS · 리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
+      { at: 80, note: "통신 2만 · 관리비 1만 · 주유(SK,GS · 리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" },
+      { at: 150, note: "통신 3만 · 관리비 2만 · 주유(SK,GS · 리터당 80원)/마트/학원 5천 · 대중교통/백화점/커피 5% 5천 · 영화(CGV/메가박스) 건당 3,500원 (1일 2회 · 월 4회 · 연 10회)" } ] },
   { id: "goodday", name: "국민 굿데이", short: "굿데이", color: "var(--c-goodday)", default_target: 60,
     tiers: [
       { at: 30, note: "주유 리터당 60원 (월 20만원 이용분까지) · 통신 10% (월 3만원 이용분, 최대 3천원) · 교통 10% (월 5만원 이용분, 최대 5천원)" },
@@ -253,7 +263,7 @@ const card_defs = [
   { id: "samsung", name: "T프리미엄 삼성", short: "삼성", color: "var(--c-samsung)", default_target: 80,
     tiers: [
       { at: 80, note: "라이트할부 월 3.5만 차감 (신규 프로모션 포함)" },
-      { at: 160, note: "라이트할부 월 5만 차감 (신규 프로모션 포함)" },
+      { at: 160, note: "월 5만원 할인" },
       { at: 250, note: "라이트할부 월 7만 차감 (신규 프로모션 포함)" } ] },
   { id: "woori", name: "LG플래티넘 우리", short: "우리", color: "var(--c-woori)", default_target: 100,
     tiers: [
@@ -269,11 +279,13 @@ const state = {
   entries: [],
   picked_card: "tantan",
   loaded: false,
-  note: ""
+  note: "",
+  memo: ""
 };
 card_defs.forEach(function (c) { state.targets[c.id] = c.default_target; });
 
 let all_local_entries = [];
+let memo_timer = null;
 let armed_delete = null;
 
 function month_of(d) {
@@ -373,17 +385,7 @@ function render() {
     ]));
   });
 
-  const summary = document.getElementById("summary");
-  let days_text = "";
-  if (is_this_month) {
-    const now = new Date();
-    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    days_text = " · 말일까지 " + (last - now.getDate()) + "일";
-  }
-  summary.replaceChildren(
-    el("strong", { text: "4장 중 " + done_count + "장 달성" }),
-    el("span", { text: (left_sum > 0 ? "더 채울 실적 " + won(left_sum) : "모든 카드 목표 달성") + days_text })
-  );
+  document.getElementById("summary_title").textContent = "4장 중 " + done_count + "장 달성";
 
   const pick = document.getElementById("card_pick");
   pick.replaceChildren();
@@ -434,12 +436,13 @@ function read_local() {
     const raw = JSON.parse(localStorage.getItem(local_key) || "null");
     if (raw) {
       if (raw.targets) Object.assign(state.targets, raw.targets);
+      if (typeof raw.memo === "string") state.memo = raw.memo;
       all_local_entries = Array.isArray(raw.entries) ? raw.entries : [];
     }
   } catch (e) { /* storage missing: keep defaults */ }
 }
 function write_local() {
-  try { localStorage.setItem(local_key, JSON.stringify({ targets: state.targets, entries: all_local_entries })); }
+  try { localStorage.setItem(local_key, JSON.stringify({ targets: state.targets, entries: all_local_entries, memo: state.memo })); }
   catch (e) { state.note = "이 브라우저에 저장할 수 없어, 화면을 닫으면 기록이 사라집니다."; }
 }
 function show_local_month() {
@@ -450,8 +453,17 @@ function clean_entry(id, d) {
   return { id: id, month: String(d.month || ""), date: String(d.date || ""), card: String(d.card || ""),
     amount: Number(d.amount) || 0, memo: String(d.memo || ""), excluded: !!d.excluded, created: Number(d.created) || 0 };
 }
+function fit_memo() {
+  const box = document.getElementById("top_memo");
+  box.style.height = "auto";
+  box.style.height = Math.max(44, box.scrollHeight + 2) + "px";
+}
+function show_memo() {
+  document.getElementById("top_memo").value = state.memo;
+  fit_memo();
+}
 function init_store() {
-  read_local(); show_local_month();
+  read_local(); show_local_month(); show_memo();
   state.note = "기록은 이 폰에 자동 저장됩니다.";
   if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
   render();
@@ -483,6 +495,14 @@ function set_month(m) {
 }
 document.getElementById("prev_month").addEventListener("click", function () { set_month(shift_month(state.month, -1)); });
 document.getElementById("next_month").addEventListener("click", function () { set_month(shift_month(state.month, 1)); });
+
+document.getElementById("top_memo").addEventListener("input", function (ev) {
+  state.memo = ev.target.value;
+  fit_memo();
+  clearTimeout(memo_timer);
+  memo_timer = setTimeout(write_local, 300);
+});
+window.addEventListener("pagehide", function () { clearTimeout(memo_timer); write_local(); });
 
 const amount_input = document.getElementById("amount");
 amount_input.addEventListener("input", function () {
@@ -516,7 +536,7 @@ let import_armed = false;
 function backup_msg(text) { document.getElementById("backup_msg").textContent = text; }
 document.getElementById("export_btn").addEventListener("click", function () {
   const payload = JSON.stringify({ app: "card_tracker", version: 1, saved_at: new Date().toISOString(),
-    targets: state.targets, entries: all_local_entries }, null, 1);
+    targets: state.targets, memo: state.memo, entries: all_local_entries }, null, 1);
   const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
   const link = el("a", { href: url, download: "card_tracker_backup_" + today_str() + ".json" });
   document.body.appendChild(link); link.click(); link.remove();
@@ -547,6 +567,7 @@ document.getElementById("import_file").addEventListener("change", function (ev) 
       if (raw.targets && typeof raw.targets === "object") {
         card_defs.forEach(function (c) { const v = Number(raw.targets[c.id]); if (v > 0) state.targets[c.id] = v; });
       }
+      if (typeof raw.memo === "string") { state.memo = raw.memo.slice(0, 500); show_memo(); }
       write_local(); show_local_month(); render();
       backup_msg("백업을 불러왔습니다. (기록 " + all_local_entries.length + "건)");
     } catch (e) {
